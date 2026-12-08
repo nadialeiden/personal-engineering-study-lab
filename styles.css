@@ -120,7 +120,7 @@ select { appearance: none; padding: 0 33px 0 12px; background-image: linear-grad
 .read-study:hover { color: var(--accent); }
 .read-study::after { content: ''; position: absolute; inset: 0; border-radius: .75rem; }
 .study-copy p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--muted); font-size: .9375rem; margin: .375rem 0 0; }
-.study-footer { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: 0 .5rem 0 1rem; border-top: 1px solid var(--line); }
+.study-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 1rem; border-top: 1px solid var(--line); }
 .study-path { overflow-wrap: anywhere; }
 .quiet { position: relative; color: var(--accent); background: transparent; padding-inline: .625rem; }
 .quiet:hover { background: var(--soft); }
@@ -151,6 +151,7 @@ dialog p { margin: .75rem 0; overflow-wrap: anywhere; }
 .file-picker input { width: 100%; min-width: 0; color: var(--muted); font-size: .9rem; }
 .file-picker input::file-selector-button { min-height: var(--control-height); margin-inline-end: .625rem; padding: .375rem .625rem; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
 .form-field { margin-top: .75rem; }
+#folder-form .form-field { gap: .75rem; }
 .form-field :is(input, select) { width: 100%; min-width: 0; }
 .form-field input { min-height: var(--control-height); padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: var(--ink); }
 .publish-note { margin: 20px 0 0; border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: .9rem; }
