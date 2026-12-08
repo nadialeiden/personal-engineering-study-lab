@@ -170,6 +170,7 @@ function renderOutline(sections) {
   byId('outline-list').replaceChildren(...buttons);
   outline.open = !matchMedia('(max-width: 680px)').matches;
   outline.hidden = !buttons.length;
+  if (buttons.length) frame.contentWindow.postMessage({ type: 'lab:outline-presented' }, '*');
 }
 
 frame.addEventListener('load', () => {

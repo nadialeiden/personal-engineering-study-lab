@@ -2,6 +2,7 @@
   if (window.parent === window) return;
 
   let sections = [];
+  let inlineOutline;
   let activeId;
   let pendingScrollUpdate = false;
   const post = message => window.parent.postMessage(message, '*');
@@ -14,6 +15,7 @@
   }
 
   function collectSections() {
+    inlineOutline = undefined;
     const outlines = [...document.querySelectorAll('#toc, nav, [role="doc-toc"]')];
     const toc = outlines.find(element => element.id === 'toc' || element.getAttribute('role') === 'doc-toc' ||
       /daftar isi|table of contents/i.test(element.getAttribute('aria-label') || labelOf(element.querySelector('h2, strong') || element)));
@@ -24,7 +26,13 @@
       const label = labelOf(link);
       if (target?.id && label && !linked.has(target.id)) linked.set(target.id, { target, label });
     }
-    if (linked.size) return [...linked.values()];
+    if (linked.size) {
+      if (linked.size === links.length && links.length === toc.querySelectorAll('a[href]').length &&
+          !toc.querySelector('button, input, select, textarea, details')) {
+        inlineOutline = toc;
+      }
+      return [...linked.values()];
+    }
 
     const headings = [...document.querySelectorAll('h2, h3')];
     const nested = headings.some(heading => heading.localName === 'h2');
@@ -61,6 +69,10 @@
     if (event.data?.type === 'lab:outline-jump') {
       const section = sections.find(({ target }) => target.id === event.data.id);
       section?.target.scrollIntoView({ block: 'start' });
+    }
+    if (event.data?.type === 'lab:outline-presented' && inlineOutline) {
+      inlineOutline.style.setProperty('display', 'none', 'important');
+      updateActive();
     }
   });
 
