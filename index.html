@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A personal library of engineering studies and flashcards.">
+  <title>Engineering Study Lab</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell nav-row">
+      <a class="brand" href="#library"><span class="brand-mark" aria-hidden="true">⌘</span><span>Engineering <strong>Study Lab</strong></span></a>
+      <nav aria-label="Main navigation">
+        <a href="#library" data-view="library">Library</a>
+        <a href="#questions" data-view="questions">Questions Lab</a>
+      </nav>
+      <button class="theme-button" id="theme" type="button" aria-label="Dark mode" aria-pressed="false"><span aria-hidden="true">☾</span></button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div id="library">
+      <section class="hero" aria-labelledby="main-title">
+        <div class="hero-content">
+          <p class="eyebrow">⌘ &nbsp; PERSONAL LEARNING WORKSPACE</p>
+          <h1 id="main-title">Engineering<br>Study Lab<span>.</span></h1>
+          <p class="intro">A home for my engineering notes, deep dives, and experiments. Revisit what I’ve learned and keep the good stuff fresh.</p>
+          <button class="button primary" id="upload-open" type="button"><span aria-hidden="true">＋</span> Upload a study</button>
+        </div>
+        <div class="blueprint" aria-hidden="true"><div class="contour outer"></div><div class="contour middle"></div><div class="contour inner"></div><div class="core">&lt;/&gt;</div><i class="point point-one"></i><i class="point point-two"></i><i class="point point-three"></i></div>
+      </section>
+
+      <div class="workspace">
+        <section class="library" aria-labelledby="library-title">
+          <div class="section-heading"><h2 id="library-title">Study library</h2><span class="count" id="study-count"></span></div>
+          <div class="filters">
+            <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search studies…" aria-label="Search studies"></label>
+            <select id="sort" aria-label="Sort studies"><option value="recent">Recently added</option><option value="title">Title A–Z</option></select>
+          </div>
+          <p class="status" id="library-status" role="status" hidden></p>
+          <div class="study-list" id="study-list"></div>
+          <template id="study-card"><article class="study-card"><span class="file-icon" aria-hidden="true">&lt;/&gt;</span><div class="study-copy"><div class="study-meta"></div><h3></h3><p></p></div><button class="button secondary read-study" type="button">Read study</button></article></template>
+        </section>
+        <aside class="practice">
+          <span class="practice-icon" aria-hidden="true">✦</span>
+          <h2>Questions Lab</h2>
+          <p>Give your memory a quick workout with shuffled flashcards from the lab.</p>
+          <a href="#questions" class="button secondary">Draw a question</a>
+        </aside>
+      </div>
+    </div>
+
+    <section id="questions" class="questions" aria-labelledby="questions-title" hidden>
+      <p class="eyebrow">✦ &nbsp; ACTIVE RECALL</p>
+      <h1 id="questions-title">Questions Lab<span>.</span></h1>
+      <p class="intro">Think through the prompt, then reveal the answer to check your recall.</p>
+      <article class="flashcard" aria-live="polite">
+        <div class="flashcard-header"><span class="topic" id="question-topic"></span><span id="question-progress"></span></div>
+        <h2 id="question-text"></h2>
+        <div class="answer" id="answer" hidden><h3>Answer</h3><p id="answer-text"></p></div>
+      </article>
+      <div class="question-actions">
+        <button class="button primary" id="reveal" type="button" aria-expanded="false" aria-controls="answer">Reveal answer</button>
+        <button class="button secondary" id="next" type="button">Next question</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer"><span>Engineering Study Lab</span><a href="https://github.com/nadialeiden/personal-engineering-study-lab">GitHub</a></footer>
+
+  <dialog id="upload-dialog" aria-labelledby="upload-title">
+    <form id="upload-form">
+      <div class="dialog-heading"><h2 id="upload-title">Upload a study</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <p>Choose self-contained HTML files. They appear in your library and are saved in this browser.</p>
+      <label class="file-picker">Study files<input id="files" type="file" accept=".html,.htm,text/html" multiple required></label>
+      <p class="status" id="upload-status" role="status" hidden></p>
+      <div class="dialog-actions"><button class="button primary" type="submit">Add to library</button></div>
+      <p class="publish-note">To publish a study across devices, add its HTML file to <a href="https://github.com/nadialeiden/personal-engineering-study-lab/tree/main/studies">the studies folder on GitHub</a>.</p>
+    </form>
+  </dialog>
+
+  <dialog id="reader" class="reader" aria-labelledby="reader-title">
+    <div class="dialog-heading"><h2 id="reader-title"></h2><button type="button" class="close" data-close aria-label="Close study">×</button></div>
+    <iframe title="Study document" id="study-frame" sandbox="allow-scripts"></iframe>
+  </dialog>
+</body>
+</html>
