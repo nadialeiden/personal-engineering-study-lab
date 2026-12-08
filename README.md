@@ -2,6 +2,8 @@
 
 A personal website for searchable engineering notes and shuffled flashcards. The vLLM study is included as a working example.
 
+![Engineering Study Lab library with search, folder and upload controls, and the vLLM example study](docs/website-preview.png)
+
 ## Run locally
 
 With Python 3 installed, run these commands from the project folder and open [the local lab](http://localhost:8000).
