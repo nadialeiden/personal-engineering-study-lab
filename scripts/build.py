@@ -109,9 +109,15 @@ def main():
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(STUDIES, target)
-    for name in ('index.html', 'styles.css', 'theme.js', 'app.js'):
+    for name in ('index.html', 'styles.css', 'theme.js', 'app.js', 'reader-outline.js'):
         shutil.copy2(ROOT / name, OUTPUT / name)
-    studies = [index_study(path) for path in sorted(STUDIES.rglob('*')) if path.is_file() and path.suffix.lower() in ('.html', '.htm')]
+    outline = (ROOT / 'reader-outline.js').read_bytes()
+    studies = []
+    for path in sorted(STUDIES.rglob('*')):
+        if path.is_file() and path.suffix.lower() in ('.html', '.htm'):
+            studies.append(index_study(path))
+            with (OUTPUT / path.relative_to(ROOT)).open('ab') as document:
+                document.write(b'\n<script>\n' + outline + b'\n</script>\n')
     (OUTPUT / 'catalog.js').write_text('globalThis.studyCatalog = ' + json.dumps(studies) + ';\n', encoding='utf-8')
     print(f'Built {len(studies)} studies in {OUTPUT}')
 

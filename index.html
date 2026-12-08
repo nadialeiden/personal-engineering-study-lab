@@ -14,7 +14,7 @@
   <header class="topbar">
     <div class="shell nav-row">
       <a class="brand" href="#library"><span class="brand-mark" aria-hidden="true">⌘</span><span>Engineering <strong>Study Lab</strong></span></a>
-      <nav aria-label="Main navigation">
+      <nav class="main-nav" aria-label="Main navigation">
         <a href="#library" data-view="library">Library</a>
         <a href="#questions" data-view="questions">Questions Lab</a>
       </nav>
@@ -29,34 +29,48 @@
           <p class="eyebrow">⌘ &nbsp; PERSONAL LEARNING WORKSPACE</p>
           <h1 id="main-title">Engineering<br>Study Lab<span>.</span></h1>
           <p class="intro">A home for my engineering notes, deep dives, and experiments. Revisit what I’ve learned and keep the good stuff fresh.</p>
-          <button class="button primary" id="upload-open" type="button"><span aria-hidden="true">＋</span> Upload a study</button>
         </div>
         <div class="blueprint" aria-hidden="true"><div class="contour outer"></div><div class="contour middle"></div><div class="contour inner"></div><div class="core">&lt;/&gt;</div><i class="point point-one"></i><i class="point point-two"></i><i class="point point-three"></i></div>
       </section>
 
-      <div class="workspace">
-        <section class="library" aria-labelledby="library-title">
-          <div class="section-heading"><h2 id="library-title">Study library</h2><span class="count" id="study-count"></span></div>
-          <div class="filters">
-            <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search studies…" aria-label="Search studies"></label>
-            <select id="sort" aria-label="Sort studies"><option value="recent">Recently added</option><option value="title">Title A–Z</option></select>
+      <section class="library" aria-labelledby="library-title">
+        <nav class="breadcrumbs" id="breadcrumbs" aria-label="Folder path" hidden></nav>
+        <div class="library-header">
+          <div class="section-heading"><h2 id="library-title" tabindex="-1">Study library</h2><span class="count" id="study-count"></span></div>
+          <div class="library-actions">
+            <button class="button secondary" id="folder-open" type="button">New folder</button>
+            <button class="button secondary" id="folder-rename" type="button" hidden>Rename</button>
+            <button class="button primary" id="upload-open" type="button"><span aria-hidden="true">＋</span> Upload a study</button>
           </div>
-          <p class="status" id="library-status" role="status" hidden></p>
-          <div class="study-list" id="study-list"></div>
-          <template id="study-card"><article class="study-card"><span class="file-icon" aria-hidden="true">&lt;/&gt;</span><div class="study-copy"><div class="study-meta"></div><h3></h3><p></p></div><button class="button secondary read-study" type="button">Read study</button></article></template>
+        </div>
+        <div class="filters">
+          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Search your library…" aria-label="Search all studies and folders"></label>
+          <select id="sort" aria-label="Sort studies"><option value="recent">Recently added</option><option value="title">Title A–Z</option></select>
+        </div>
+        <p class="status" id="library-message" role="status" hidden></p>
+        <section id="folders-section" class="collection" aria-labelledby="folders-title" hidden>
+          <h3 id="folders-title">Folders</h3>
+          <div class="folder-list" id="folder-list"></div>
         </section>
-        <aside class="practice">
-          <span class="practice-icon" aria-hidden="true">✦</span>
-          <h2>Questions Lab</h2>
-          <p>Give your memory a quick workout with shuffled flashcards from the lab.</p>
-          <a href="#questions" class="button secondary">Draw a question</a>
-        </aside>
-      </div>
+        <section class="collection" aria-labelledby="studies-title">
+          <div class="collection-heading"><h3 id="studies-title">Studies</h3><a id="all-studies" href="#all">View all studies</a></div>
+          <p class="empty-state" id="library-status" role="status" hidden></p>
+          <div class="study-list" id="study-list"></div>
+        </section>
+        <template id="folder-card"><a class="folder-card" href="#library"><span class="folder-icon" aria-hidden="true"></span><span class="folder-copy"><strong></strong><small></small></span></a></template>
+        <template id="study-card">
+          <article class="study-card">
+            <div class="study-cover"><span class="file-icon" aria-hidden="true">&lt;/&gt;</span><span class="study-meta"></span></div>
+            <div class="study-copy"><h4><a class="read-study"></a></h4><p></p></div>
+            <div class="study-footer"><span class="study-path"></span><button class="button quiet move-study" type="button">Move</button></div>
+          </article>
+        </template>
+      </section>
     </div>
 
     <section id="questions" class="questions" aria-labelledby="questions-title" hidden>
       <p class="eyebrow">✦ &nbsp; ACTIVE RECALL</p>
-      <h1 id="questions-title">Questions Lab<span>.</span></h1>
+      <h1 id="questions-title" tabindex="-1">Questions Lab<span>.</span></h1>
       <p class="intro">Think through the prompt, then reveal the answer to check your recall.</p>
       <article class="flashcard" aria-live="polite">
         <div class="flashcard-header"><span class="topic" id="question-topic"></span><span id="question-progress"></span></div>
@@ -68,6 +82,17 @@
         <button class="button secondary" id="next" type="button">Next question</button>
       </div>
     </section>
+    <section id="reader" class="reader" aria-labelledby="reader-title" hidden>
+      <header class="reader-bar">
+        <a class="button secondary" id="reader-back" href="#library">Back to library</a>
+        <h1 id="reader-title" tabindex="-1">Study</h1>
+      </header>
+      <p class="reader-status" id="reader-status" role="status" hidden></p>
+      <div class="reader-content">
+        <details class="outline" id="outline" hidden><summary>Daftar isi</summary><nav id="outline-list" aria-label="Daftar isi"></nav></details>
+        <iframe title="Study document" id="study-frame" sandbox="allow-scripts" hidden></iframe>
+      </div>
+    </section>
   </main>
 
   <footer class="shell footer"><span>Engineering Study Lab</span><a href="https://github.com/nadialeiden/personal-engineering-study-lab">GitHub</a></footer>
@@ -75,7 +100,8 @@
   <dialog id="upload-dialog" aria-labelledby="upload-title">
     <form id="upload-form">
       <div class="dialog-heading"><h2 id="upload-title">Upload a study</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
-      <p>Choose self-contained HTML files. They appear in your library and are saved in this browser.</p>
+      <p>Choose self-contained HTML files. They are saved in this browser.</p>
+      <p>Destination <strong id="upload-destination"></strong></p>
       <label class="file-picker">Study files<input id="files" type="file" accept=".html,.htm,text/html" multiple required></label>
       <p class="status" id="upload-status" role="status" hidden></p>
       <div class="dialog-actions"><button class="button primary" type="submit">Add to library</button></div>
@@ -83,9 +109,24 @@
     </form>
   </dialog>
 
-  <dialog id="reader" class="reader" aria-labelledby="reader-title">
-    <div class="dialog-heading"><h2 id="reader-title"></h2><button type="button" class="close" data-close aria-label="Close study">×</button></div>
-    <iframe title="Study document" id="study-frame" sandbox="allow-scripts"></iframe>
+  <dialog id="folder-dialog" aria-labelledby="folder-dialog-title">
+    <form id="folder-form">
+      <div class="dialog-heading"><h2 id="folder-dialog-title">New folder</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <p>Location <strong id="folder-destination"></strong></p>
+      <label class="form-field">Folder name<input id="folder-name" required maxlength="80" autocomplete="off" autofocus></label>
+      <p class="status" id="folder-status" role="status" hidden></p>
+      <div class="dialog-actions"><button class="button primary" type="submit">Create folder</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <form id="move-form">
+      <div class="dialog-heading"><h2 id="move-title">Move study</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <p id="move-study-title"></p>
+      <label class="form-field">Destination<select id="move-destination"></select></label>
+      <p class="status" id="move-status" role="status" hidden></p>
+      <div class="dialog-actions"><button class="button primary" type="submit">Move study</button></div>
+    </form>
   </dialog>
 </body>
 </html>

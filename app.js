@@ -4,8 +4,26 @@ const uploadDialog = byId('upload-dialog');
 const reader = byId('reader');
 const frame = byId('study-frame');
 const titleOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+const repoFolders = new Map();
+const folders = new Map();
+const placements = new Map();
 let uploads = [];
 let database;
+let currentFolder = '';
+let showAll = false;
+let storageLoaded = false;
+let readingKey;
+
+for (const study of published) {
+  const parts = study.url.split('/').slice(1, -1);
+  let parent = '';
+  for (const [index, part] of parts.entries()) {
+    const id = `repo:${parts.slice(0, index + 1).join('/')}`;
+    repoFolders.set(id, { id, parent, name: decodeURIComponent(part) });
+    parent = id;
+  }
+  study.folder = parent;
+}
 
 function setStatus(element, message) {
   element.textContent = message;
@@ -14,29 +32,38 @@ function setStatus(element, message) {
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('engineering-study-lab', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('studies', { keyPath: 'id', autoIncrement: true });
+    const request = indexedDB.open('engineering-study-lab', 2);
+    request.onupgradeneeded = event => {
+      const db = request.result;
+      if (event.oldVersion < 1) db.createObjectStore('studies', { keyPath: 'id', autoIncrement: true });
+      const directory = db.createObjectStore('folders', { keyPath: 'id' });
+      directory.createIndex('name-in-parent', ['parent', 'nameKey'], { unique: true });
+      db.createObjectStore('placements', { keyPath: 'study' });
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Study storage is blocked by another tab.'));
   });
 }
 
-function readUploads() {
+function readRecords(store) {
   return new Promise((resolve, reject) => {
-    const request = database.transaction('studies').objectStore('studies').getAll();
+    const request = database.transaction(store).objectStore(store).getAll();
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-function saveUploads(studies) {
+function writeRecords(name, records) {
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction('studies', 'readwrite');
+    const transaction = database.transaction(name, 'readwrite');
     transaction.oncomplete = resolve;
     transaction.onabort = () => reject(transaction.error);
-    const store = transaction.objectStore('studies');
-    studies.forEach(study => store.add(study));
+    const store = transaction.objectStore(name);
+    for (const record of records) {
+      const request = store.put(record);
+      if (name === 'studies') request.onsuccess = () => { record.id = request.result; };
+    }
   });
 }
 
@@ -67,91 +94,312 @@ async function readFile(file) {
   return { title, description, category, keywords: meta('keywords'), text: clean(text.join(' ')), name: file.name, added: Date.now(), html, cards };
 }
 
-function showStudy(study) {
-  byId('reader-title').textContent = study.title;
-  if (study.url) {
-    frame.src = study.url;
-  } else {
-    frame.srcdoc = study.html;
-  }
-  reader.showModal();
-}
-
-reader.addEventListener('close', () => {
+function clearReader() {
+  readingKey = undefined;
+  frame.hidden = true;
   frame.removeAttribute('srcdoc');
   frame.removeAttribute('src');
+  byId('outline').hidden = true;
+  byId('outline-list').replaceChildren();
+}
+
+function getFolder(id) {
+  return folders.get(id) || repoFolders.get(id);
+}
+
+function folderTrail(id) {
+  const trail = [];
+  for (let folder = getFolder(id); folder; folder = getFolder(folder.parent)) trail.unshift(folder);
+  return trail;
+}
+
+const folderPath = id => folderTrail(id).map(folder => folder.name).join(' / ');
+const folderLink = id => id ? `#library/${encodeURIComponent(id)}` : '#library';
+const studyKey = study => study.url ? `published:${study.url}` : `local:${study.id}`;
+const studyLink = study => `#study/${encodeURIComponent(studyKey(study))}`;
+const getStudies = () => [...uploads, ...published];
+
+function studyFolder(study) {
+  const id = placements.get(studyKey(study)) ?? study.folder;
+  return getFolder(id) ? id : '';
+}
+
+function showStudy(key) {
+  const study = getStudies().find(entry => studyKey(entry) === key);
+  if (!study) {
+    if (readingKey) clearReader();
+    byId('reader-title').textContent = 'Study';
+    byId('reader-back').href = '#library';
+    setStatus(byId('reader-status'), storageLoaded ? 'This study is unavailable in this library.' : 'Loading study…');
+    return;
+  }
+  const folder = studyFolder(study);
+  byId('reader-back').href = folderLink(folder);
+  byId('reader-back').textContent = folder ? 'Back to folder' : 'Back to library';
+  byId('reader-title').textContent = study.title;
+  setStatus(byId('reader-status'), '');
+  if (key === readingKey) return;
+  if (readingKey) clearReader();
+  readingKey = key;
+  frame.title = study.title;
+  frame.hidden = false;
+  if (study.url) frame.src = study.url;
+  else {
+    const script = new URL('reader-outline.js', location.href).href;
+    frame.srcdoc = `${study.html}\n<script src="${script}"></script>`;
+  }
+}
+
+function renderOutline(sections) {
+  const outline = byId('outline');
+  const buttons = sections.map(section => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.section = section.id;
+    button.classList.toggle('outline-subsection', section.nested);
+    button.textContent = section.label;
+    button.addEventListener('click', () => {
+      frame.contentWindow.postMessage({ type: 'lab:outline-jump', id: section.id }, '*');
+      if (matchMedia('(max-width: 680px)').matches) {
+        outline.open = false;
+        outline.querySelector('summary').focus();
+      }
+    });
+    return button;
+  });
+  byId('outline-list').replaceChildren(...buttons);
+  outline.open = !matchMedia('(max-width: 680px)').matches;
+  outline.hidden = !buttons.length;
+}
+
+frame.addEventListener('load', () => {
+  if (readingKey) frame.contentWindow.postMessage({ type: 'lab:outline-request' }, '*');
 });
+
+window.addEventListener('message', event => {
+  if (!readingKey || event.source !== frame.contentWindow) return;
+  const message = event.data;
+  if (message?.type === 'lab:outline' && Array.isArray(message.sections)) {
+    renderOutline(message.sections.filter(section => typeof section?.id === 'string' && typeof section.label === 'string'));
+  }
+  if (message?.type === 'lab:outline-active') {
+    for (const button of byId('outline-list').children) {
+      if (button.dataset.section === message.id) button.setAttribute('aria-current', 'location');
+      else button.removeAttribute('aria-current');
+    }
+  }
+});
+
+function renderBreadcrumbs() {
+  const breadcrumbs = byId('breadcrumbs');
+  const route = folderTrail(currentFolder);
+  if (showAll) route.push({ name: 'All studies' });
+  breadcrumbs.hidden = !route.length;
+  if (!route.length) return;
+  const crumbs = [{ id: '', name: 'Study library' }, ...route].map((folder, index) => {
+    const current = index === route.length;
+    const crumb = document.createElement(current ? 'span' : 'a');
+    crumb.textContent = folder.name;
+    if (current) crumb.setAttribute('aria-current', 'page');
+    else crumb.href = folderLink(folder.id);
+    return crumb;
+  });
+  breadcrumbs.replaceChildren(...crumbs);
+}
 
 function renderLibrary() {
   const terms = byId('search').value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
-  const studies = [...uploads, ...published].filter(study => {
-    const index = [study.title, study.name, study.category, study.description, study.keywords, study.text].join(' ').toLocaleLowerCase();
-    return terms.every(term => index.includes(term));
+  const matches = text => terms.every(term => text.includes(term));
+  const allStudies = getStudies();
+  const studies = allStudies.filter(study => {
+    const folder = studyFolder(study);
+    if (!terms.length) return showAll || folder === currentFolder;
+    const index = [study.title, study.name, study.category, study.description, study.keywords, study.text, folderPath(folder)];
+    return matches(index.join(' ').toLocaleLowerCase());
   });
+
+  const counts = new Map();
+  for (const study of allStudies) {
+    const folder = studyFolder(study);
+    for (const { id } of folderTrail(folder)) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  const visibleFolders = [...repoFolders.values(), ...folders.values()]
+    .filter(folder => terms.length ? matches(folderPath(folder.id).toLocaleLowerCase()) :
+      !showAll && (getFolder(folder.parent) ? folder.parent : '') === currentFolder)
+    .sort((a, b) => titleOrder.compare(a.name, b.name));
+  byId('folders-section').hidden = !visibleFolders.length;
+  byId('folder-list').replaceChildren(...visibleFolders.map(folder => {
+    const card = byId('folder-card').content.cloneNode(true);
+    const count = counts.get(folder.id) || 0;
+    card.querySelector('a').href = folderLink(folder.id);
+    card.querySelector('strong').textContent = terms.length ? folderPath(folder.id) : folder.name;
+    card.querySelector('small').textContent = `${count} ${count === 1 ? 'study' : 'studies'}`;
+    return card;
+  }));
+
+  renderBreadcrumbs();
+  byId('library-title').textContent = showAll ? 'All studies' : getFolder(currentFolder)?.name || 'Study library';
+  byId('folder-rename').hidden = !folders.has(currentFolder);
+  byId('studies-title').textContent = terms.length ? 'Matching studies' : 'Studies';
+  byId('all-studies').hidden = showAll || Boolean(terms.length) || studies.length === allStudies.length;
   const byTitle = (a, b) => titleOrder.compare(a.title, b.title);
   studies.sort(byId('sort').value === 'title' ? byTitle : (a, b) => b.added - a.added || byTitle(a, b));
   byId('study-count').textContent = `${studies.length} ${studies.length === 1 ? 'study' : 'studies'}`;
   const cards = studies.map(study => {
     const card = byId('study-card').content.cloneNode(true);
-    const description = study.description;
-    card.querySelector('.study-meta').textContent = [study.category || 'HTML study', study.url ? '' : 'This browser'].filter(Boolean).join(' · ');
-    card.querySelector('h3').textContent = study.title;
+    card.querySelector('.study-meta').textContent = study.category || 'HTML study';
+    const link = card.querySelector('.read-study');
+    link.textContent = study.title;
+    link.href = studyLink(study);
     const summary = card.querySelector('p');
-    summary.textContent = description.length > 170 ? `${description.slice(0, 167).trimEnd()}…` : description;
-    summary.hidden = !description;
+    summary.textContent = study.description;
+    summary.hidden = !study.description;
+    card.querySelector('.study-path').textContent = folderPath(studyFolder(study)) || (study.url ? 'Library' : 'This browser');
     const button = card.querySelector('button');
-    button.setAttribute('aria-label', `Read study: ${study.title}`);
-    button.addEventListener('click', () => showStudy(study));
+    button.setAttribute('aria-label', `Move ${study.title}`);
+    button.addEventListener('click', () => openMove(study));
     return card;
   });
   byId('study-list').replaceChildren(...cards);
-  setStatus(byId('library-status'), studies.length ? '' : terms.length ? 'No studies match your search.' : 'Upload a study to start your library.');
+  const emptyMessage = terms.length ? 'No studies match your search.' :
+    currentFolder ? 'This folder has no studies yet. Upload a study here or move one from your library.' : 'Upload a study or browse a folder to start reading.';
+  setStatus(byId('library-status'), studies.length ? '' : emptyMessage);
 }
 
 byId('search').addEventListener('input', renderLibrary);
 byId('sort').addEventListener('change', renderLibrary);
-byId('upload-open').addEventListener('click', () => uploadDialog.showModal());
+let uploadFolder = '';
+byId('upload-open').addEventListener('click', () => {
+  uploadFolder = currentFolder;
+  byId('upload-destination').textContent = folderPath(uploadFolder) || 'Study library';
+  uploadDialog.showModal();
+});
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
 
 const uploadForm = byId('upload-form');
-const submit = uploadForm.querySelector('[type="submit"]');
 const ready = (async () => {
   try {
     database = await openDatabase();
-    uploads = await readUploads();
-    renderLibrary();
+    const [storedStudies, storedFolders, storedPlacements] = await Promise.all([
+      readRecords('studies'), readRecords('folders'), readRecords('placements'),
+    ]);
+    uploads = storedStudies;
+    for (const folder of storedFolders) folders.set(folder.id, folder);
+    for (const { study, folder } of storedPlacements) placements.set(study, folder);
     if (uploads.some(study => study.cards?.length)) deck = [];
     return true;
   } catch {
-    setStatus(byId('upload-status'), 'Study storage is unavailable. Open the lab in a browser tab with site storage enabled.');
     return false;
+  } finally {
+    storageLoaded = true;
+    updateView(false);
   }
 })();
 
-uploadForm.addEventListener('submit', async event => {
-  event.preventDefault();
+async function saveForm(form, statusId, fallback, operation) {
+  const submit = form.querySelector('[type="submit"]');
+  const status = byId(statusId);
   submit.disabled = true;
+  setStatus(status, '');
   try {
-    if (!await ready) return;
+    if (await ready) await operation(status);
+    else setStatus(status, 'Library storage is unavailable. Close any other Lab tabs and reload this page.');
+  } catch (error) {
+    setStatus(status, error?.name === 'ConstraintError' ? 'A folder with that name already exists here.' : fallback);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+uploadForm.addEventListener('submit', event => {
+  event.preventDefault();
+  saveForm(uploadForm, 'upload-status', 'These studies could not be saved. Check available browser storage and try again.', async status => {
     const files = [...byId('files').files];
     if (files.some(file => !/\.html?$/i.test(file.name))) {
-      setStatus(byId('upload-status'), 'Choose files ending in .html or .htm.');
+      setStatus(status, 'Choose files ending in .html or .htm.');
       return;
     }
     const studies = await Promise.all(files.map(readFile));
-    await saveUploads(studies);
+    studies.forEach(study => { study.folder = uploadFolder; });
+    await writeRecords('studies', studies);
     uploads.push(...studies);
     if (studies.some(study => study.cards.length)) deck = [];
     byId('search').value = '';
     renderLibrary();
     uploadForm.reset();
-    setStatus(byId('upload-status'), '');
     uploadDialog.close();
-  } catch {
-    setStatus(byId('upload-status'), 'These studies could not be saved. Check available browser storage and try again.');
-  } finally {
-    submit.disabled = false;
-  }
+  });
+});
+
+const folderDialog = byId('folder-dialog');
+const folderForm = byId('folder-form');
+let editingFolder;
+let folderParent = '';
+
+function openFolderForm(folder) {
+  editingFolder = folder;
+  folderParent = folder ? folder.parent : currentFolder;
+  byId('folder-dialog-title').textContent = folder ? 'Rename folder' : 'New folder';
+  folderForm.querySelector('[type="submit"]').textContent = folder ? 'Save name' : 'Create folder';
+  byId('folder-destination').textContent = folderPath(folderParent) || 'Study library';
+  byId('folder-name').value = folder?.name || '';
+  setStatus(byId('folder-status'), '');
+  folderDialog.showModal();
+}
+
+byId('folder-open').addEventListener('click', () => openFolderForm());
+byId('folder-rename').addEventListener('click', () => openFolderForm(folders.get(currentFolder)));
+folderForm.addEventListener('submit', event => {
+  event.preventDefault();
+  saveForm(folderForm, 'folder-status', 'The folder could not be saved. Try again.', async status => {
+    const name = clean(byId('folder-name').value);
+    if (!name || /[/\\]/.test(name) || name === '.' || name === '..') {
+      setStatus(status, 'Enter a folder name without slashes.');
+      return;
+    }
+    const id = editingFolder?.id || `local:${crypto.randomUUID()}`;
+    const parent = getFolder(folderParent) ? folderParent : '';
+    const nameKey = name.toLowerCase();
+    if ([...repoFolders.values(), ...folders.values()].some(folder =>
+      folder.id !== id && (getFolder(folder.parent) ? folder.parent : '') === parent && folder.name.toLowerCase() === nameKey)) {
+      setStatus(status, 'A folder with that name already exists here.');
+      return;
+    }
+    const folder = { id, name, parent, nameKey };
+    await writeRecords('folders', [folder]);
+    folders.set(id, folder);
+    folderDialog.close();
+    byId('search').value = '';
+    if (currentFolder === id) renderLibrary();
+    else location.hash = folderLink(id);
+  });
+});
+
+const moveDialog = byId('move-dialog');
+const moveForm = byId('move-form');
+let movingKey;
+
+function openMove(study) {
+  movingKey = studyKey(study);
+  byId('move-study-title').textContent = study.title;
+  const options = [...repoFolders.keys(), ...folders.keys()].map(id => new Option(folderPath(id), id));
+  options.sort((a, b) => titleOrder.compare(a.text, b.text));
+  byId('move-destination').replaceChildren(new Option('Study library', ''), ...options);
+  byId('move-destination').value = studyFolder(study);
+  setStatus(byId('move-status'), '');
+  moveDialog.showModal();
+}
+
+moveForm.addEventListener('submit', event => {
+  event.preventDefault();
+  saveForm(moveForm, 'move-status', 'The study could not be moved. Try again.', async () => {
+    const folder = byId('move-destination').value;
+    await writeRecords('placements', [{ study: movingKey, folder }]);
+    placements.set(movingKey, folder);
+    moveDialog.close();
+    renderLibrary();
+    setStatus(byId('library-message'), `Study moved to ${folderPath(folder) || 'Study library'}.`);
+  });
 });
 
 const starterQuestions = [
@@ -204,15 +452,40 @@ function setAnswer(visible) {
 byId('reveal').addEventListener('click', () => setAnswer(byId('answer').hidden));
 byId('next').addEventListener('click', drawQuestion);
 
-function updateView() {
-  const questions = location.hash === '#questions';
-  byId('library').hidden = questions;
+function updateView(focusHeading = true) {
+  const [page, segment] = location.hash.slice(1).split('/');
+  let id = '';
+  try { id = decodeURIComponent(segment || ''); } catch { /* Keep the default for malformed links. */ }
+  const questions = page === 'questions';
+  const reading = page === 'study';
+  byId('library').hidden = questions || reading;
   byId('questions').hidden = !questions;
+  reader.hidden = !reading;
+  document.body.classList.toggle('reading', reading);
   for (const link of document.querySelectorAll('[data-view]')) {
     if (link.dataset.view === (questions ? 'questions' : 'library')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  if (reading) {
+    showStudy(id);
+  } else if (readingKey) {
+    clearReader();
+  }
   if (questions && !previousQuestion) drawQuestion();
+  if (!questions && !reading) {
+    const nextFolder = getFolder(id) ? id : '';
+    if (currentFolder !== nextFolder || showAll !== (page === 'all')) byId('search').value = '';
+    currentFolder = nextFolder;
+    showAll = page === 'all';
+    document.querySelector('.hero').hidden = Boolean(currentFolder) || showAll;
+    renderLibrary();
+  }
+  const heading = byId(reading ? 'reader-title' : questions ? 'questions-title' : 'library-title');
+  document.title = reading || questions || currentFolder || showAll ? `${heading.textContent} | Engineering Study Lab` : 'Engineering Study Lab';
+  if (focusHeading) {
+    window.scrollTo(0, 0);
+    heading.focus({ preventScroll: true });
+  }
 }
 
 const themeToggle = byId('theme');
@@ -229,7 +502,9 @@ themeToggle.addEventListener('click', () => {
   updateThemeButton();
 });
 
-window.addEventListener('hashchange', updateView);
-updateView();
+window.addEventListener('hashchange', () => {
+  setStatus(byId('library-message'), '');
+  updateView();
+});
+updateView(false);
 updateThemeButton();
-renderLibrary();
